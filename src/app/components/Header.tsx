@@ -1,11 +1,9 @@
-import { Link, useLocation, useNavigate } from "react-router";
-import { Button } from "./ui/button";
-import { Sparkles, User } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Sparkles } from "lucide-react";
 
 export function Header() {
   const location = useLocation();
   const isHomePage = location.pathname === "/";
-  const isLoginPage = location.pathname === "/login";
   const isSurveyPage = location.pathname === "/survey" || location.pathname === "/survey-results";
   const isAnalysisFlow = location.pathname === "/analysis-results" || location.pathname === "/recommendations";
   const isScanPage = location.pathname === "/scan";
@@ -32,31 +30,6 @@ export function Header() {
           </Link>
 
 
-
-          {!isSurveyPage && !isAnalysisFlow && !isHomePage && !isLoginPage && (
-            <div className="flex items-center gap-3">
-              <Link to="/profile">
-                <Button variant="outline" className="gap-2">
-                  <User className="w-4 h-4" />
-                  Profile
-                </Button>
-              </Link>
-              {/* logout button */}
-              {localStorage.getItem("user_id") && (
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                  onClick={() => {
-                    localStorage.removeItem("user_id");
-                    localStorage.removeItem("full_name");
-                    window.location.href = "/login";
-                  }}
-                >
-                  Logout
-                </Button>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </header>

@@ -1,184 +1,189 @@
 import { motion } from "motion/react";
-import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { Badge } from "../components/ui/badge";
-import { ProductCard } from "../components/ProductCard";
-import { useNavigate, useLocation } from "react-router";
-import { Star, Sparkles, ArrowLeft, Home } from "lucide-react";
-import exampleImage from "../../assets/1950cf5e2a6073a460b029994277703e088ff8e9.png";
+import { useNavigate, useLocation } from "react-router-dom";
+import { Star, ArrowLeft, Home, TrendingUp } from "lucide-react";
 
 export function RecommendationsPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const result: any = location.state?.result || {};
+  const analysis = location.state?.analysis;
 
-  const matches = result.recommendation
-    ? [
+  // Use detecting issue from analysis or default to general
+  const issueRaw = (analysis?.detected_issue || "general").toLowerCase();
+  const issueClean = issueRaw.replace("_", " ");
+  
+  // High-Quality Product Match Logic
+  const getMatches = (issue: string) => {
+    // Standard base product shown in user's screenshot
+    const cetaphil = {
+      name: "Gentle Skin Cleanser",
+      brand: "Cetaphil",
+      rating: 4.8,
+      price: "$15",
+      match: 96,
+      isTopMatch: true,
+      image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%233b82f6"
+    };
+
+    if (issue.includes("acne") || issue.includes("pimple")) {
+      return [
+        cetaphil,
         {
-          name: result.recommendation,
-          brand: "",
-          rating: 0,
-          reviews: 0,
-          match: 100,
-          price: "",
-          image: exampleImage,
-        },
-      ]
-    : [
-        {
-          name: "Hydration Moisturizer",
-          brand: "CeraVe",
-          rating: 4.7,
-          reviews: 1240,
-          match: 95,
-          price: "$14.99",
-          image: exampleImage,
-        },
-        {
-          name: "Advanced Renewal Cream",
-          brand: "Olay",
-          rating: 4.4,
-          reviews: 980,
-          match: 88,
-          price: "$24.99",
-          image: exampleImage,
-        },
-        {
-          name: "Youth Restore Formula",
-          brand: "Neutrogena",
+          name: "Benzoyl Peroxide 2.5% Gel",
+          brand: "Generic Acne Solution",
           rating: 4.6,
-          reviews: 2100,
-          match: 85,
-          price: "$19.99",
-          image: exampleImage,
-        },
-        {
-          name: "Pure Skin Serum",
-          brand: "La Roche-Posay",
-          rating: 4.3,
-          reviews: 756,
-          match: 82,
-          price: "$29.99",
-          image: exampleImage,
-        },
+          price: "$12",
+          match: 92,
+          isTopMatch: false,
+          image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%23f43f5e"
+        }
       ];
+    } else if (issue.includes("pigmentation") || issue.includes("dark spots")) {
+      return [
+        {
+          name: "Brightening Vitamin C Serum",
+          brand: "DermaGlow",
+          rating: 4.7,
+          price: "$28",
+          match: 94,
+          isTopMatch: true,
+          image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%23f59e0b"
+        },
+        cetaphil
+      ];
+    } else if (issue.includes("dark circle")) {
+      return [
+        {
+          name: "Caffeine Eye Serum",
+          brand: "The Ordinary",
+          rating: 4.5,
+          price: "$9",
+          match: 93,
+          isTopMatch: true,
+          image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%233b82f6"
+        },
+        cetaphil
+      ];
+    } else if (issue.includes("wrinkle") || issue.includes("aging")) {
+      return [
+        {
+          name: "Resurfacing Retinol Serum",
+          brand: "CeraVe Pro",
+          rating: 4.9,
+          price: "$20",
+          match: 95,
+          isTopMatch: true,
+          image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%238b5cf6"
+        },
+        cetaphil
+      ];
+    } else if (issue.includes("redness") || issue.includes("sensitivity")) {
+      return [
+        {
+          name: "Calming Recovery Cream",
+          brand: "La Roche-Posay",
+          rating: 4.7,
+          price: "$24",
+          match: 91,
+          isTopMatch: true,
+          image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%2310b981"
+        },
+        cetaphil
+      ];
+    }
+    
+    // Default Fallback
+    return [
+      cetaphil,
+      {
+        name: "Daily Face Lotion",
+        brand: "Neutrogena",
+        rating: 4.5,
+        price: "$14",
+        match: 89,
+        isTopMatch: false,
+        image: "https://api.iconify.design/solar:bottle-line-duotone.svg?color=%233b82f6"
+      }
+    ];
+  };
+
+  const matches = getMatches(issueClean);
 
   return (
-    <div className="min-h-screen pt-24 pb-12 px-6">
-      <div className="absolute inset-0 bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 -z-10" />
-      
-      <div className="container mx-auto max-w-lg">
-        {/* Navigation Buttons */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="flex gap-3 mb-6"
+    <div className="min-h-screen bg-white pb-12">
+      {/* Top Header */}
+      <div className="pt-6 px-6 flex items-center justify-between h-16">
+        <button 
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-2 p-2 -ml-2 text-gray-400 hover:text-gray-900 transition-colors"
         >
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("/dashboard")}
-            className="flex items-center gap-2"
-          >
-            <Home className="w-4 h-4" />
-            Dashboard
-          </Button>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          <ArrowLeft className="w-6 h-6" />
+          <span className="text-sm font-extrabold uppercase tracking-tight">Back</span>
+        </button>
+        <button 
+          onClick={() => navigate("/dashboard")}
+          className="p-2 -mr-2 text-blue-600 hover:text-blue-800 transition-colors"
         >
-          {/* Header */}
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/60 backdrop-blur-sm border border-purple-200 mb-4">
-              <Sparkles className="w-4 h-4 text-purple-500" />
-              <span className="text-sm text-purple-700">AI-Powered Matches</span>
-            </div>
-            <h1 className="text-3xl mb-2">Your Matches</h1>
-            <p className="text-gray-600">Personalized cream recommendations based on your skin analysis</p>
-          </div>
+          <Home className="w-6 h-6" />
+        </button>
+      </div>
 
-          {/* Product Matches */}
-          <div className="space-y-4 mb-6">
-            {matches.map((product, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: index * 0.1 }}
-              >
-                <Card className="p-4 border-0 shadow-lg bg-white/90 backdrop-blur-sm hover:shadow-xl transition-shadow">
-                  <div className="flex gap-4">
-                    {/* Product Image */}
-                    <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-pink-100 to-purple-100 flex-shrink-0 overflow-hidden">
-                      <div className="w-full h-full flex items-center justify-center text-4xl">
-                        🧴
-                      </div>
-                    </div>
+      <div className="px-6 max-w-lg mx-auto mt-4 px-4 overflow-y-auto">
+        {/* Title */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-extrabold text-[#111827] mb-1">Your Matches</h1>
+          <p className="text-gray-500 text-sm font-medium">Top solutions for your <span className="text-blue-600 font-bold uppercase">{issueClean}</span></p>
+        </div>
 
-                    {/* Product Info */}
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between mb-1">
-                        <div>
-                          <h3 className="font-semibold text-gray-900">{product.name}</h3>
-                          <p className="text-sm text-gray-500">{product.brand}</p>
-                        </div>
-                        {index === 0 && (
-                          <Badge className="bg-gradient-to-r from-purple-500 to-pink-500 text-white border-0 text-xs">
-                            Best Match
-                          </Badge>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="flex items-center gap-1">
-                          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                          <span className="text-sm font-medium">{product.rating}</span>
-                          <span className="text-xs text-gray-400">({product.reviews})</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                          <span className="text-xs font-medium text-green-600">{product.match}% Match</span>
-                        </div>
-                      </div>
-
-                      <p className="text-lg font-bold text-purple-600">{product.price}</p>
-                    </div>
+        {/* Product List */}
+        <div className="space-y-5 mb-10">
+          {matches.map((product, index) => (
+            <motion.div
+              key={index}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: index * 0.1 }}
+              className="relative p-4 bg-white rounded-3xl border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.02)] flex gap-5"
+            >
+              <div className="w-24 h-24 rounded-2xl bg-gray-50 flex items-center justify-center p-4 flex-shrink-0 relative overflow-hidden text-blue-500">
+                {product.isTopMatch && (
+                  <div className="absolute top-0 left-0 right-0 bg-rose-500 text-white text-[9px] font-black py-1 px-2 uppercase tracking-wide text-center">
+                    Top Match
                   </div>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
+                )}
+                {/* Product Image Icon */}
+                <img src={product.image} className="w-12 h-12" alt="product icon" />
+              </div>
 
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            <Button
-              onClick={() => navigate("/dashboard")}
-              className="w-full h-14 text-lg bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 hover:opacity-90"
-            >
-              View Your Dashboard
-            </Button>
-            <Button
-              onClick={() => navigate("/scan")}
-              variant="outline"
-              className="w-full h-12"
-            >
-              New Skin Analysis
-            </Button>
-          </div>
-        </motion.div>
+              <div className="flex-1 pt-1">
+                <h3 className="text-base font-bold text-gray-900 leading-tight mb-0.5">{product.name}</h3>
+                <p className="text-xs text-gray-400 font-bold mb-2 uppercase">{product.brand}</p>
+                
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="flex items-center gap-1">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span className="text-sm font-bold text-gray-800 tracking-tight">{product.rating}</span>
+                  </div>
+                  <div className="text-sm font-bold text-gray-800 tracking-tight">•</div>
+                  <div className="text-sm font-bold text-gray-800 tracking-tight">{product.price}</div>
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1 border-t border-gray-50 mt-1">
+                  <TrendingUp className="w-4 h-4 text-emerald-500" />
+                  <span className="text-sm font-bold text-emerald-600">{product.match}% Match</span>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Action Button */}
+        <Button
+          onClick={() => navigate("/dashboard")}
+          className="w-full h-15 b-full text-lg font-bold bg-[#3b82f6] hover:bg-blue-600 text-white rounded-2xl shadow-xl shadow-blue-200 transition-all active:scale-[0.98] border-none"
+        >
+          View Full Dashboard
+        </Button>
       </div>
     </div>
   );

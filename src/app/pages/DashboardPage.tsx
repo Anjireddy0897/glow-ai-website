@@ -1,59 +1,112 @@
 import { motion } from "motion/react";
-import { Card } from "../components/ui/card";
-import { Button } from "../components/ui/button";
-import { Link } from "react-router";
-import { Activity, CheckCircle2, Calendar, Sparkles } from "lucide-react";
-import { DashboardSidebar } from "../components/DashboardSidebar";
-import { DashboardTopBar } from "../components/DashboardTopBar";
 import { useState, useEffect } from "react";
 import api from "../../api";
+import { Card } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { Link } from "react-router-dom";
+import { Scan, ShoppingBag, TrendingUp, Loader2, Sparkles } from "lucide-react";
+import { DashboardSidebar } from "../components/DashboardSidebar";
+import { DashboardTopBar } from "../components/DashboardTopBar";
+import ceraveMoisturizer from "../../assets/cerave_moisturizer.png";
+import olayCream from "../../assets/olay_cream.png";
 
 export function DashboardPage() {
-  const [userName, setUserName] = useState<string>("");
-  const [recentTests, setRecentTests] = useState<any[]>([]);
-  const [stats, setStats] = useState({
-    total_analyses: 0,
-    latest_score: 0,
-    latest_date: "..."
-  });
+  const [loading, setLoading] = useState(true);
+  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const updateName = () => {
-      const storedName = localStorage.getItem("full_name");
-      if (storedName) setUserName(storedName);
-    };
-    
-    updateName();
-    window.addEventListener("profileUpdated", updateName);
-
-    const user_id = localStorage.getItem("user_id");
-
-    if (user_id) {
-      // 1. Fetch aggregate stats
-      api.getDashboardStats(user_id)
-        .then((data: any) => {
-          if (data.status === "success") {
-            setStats({
-              total_analyses: data.total_analyses,
-              latest_score: data.latest_score,
-              latest_date: data.latest_date
-            });
-          }
-        })
-        .catch(console.error);
-
-      // 2. Fetch full history for the list
-      api.getHistory(user_id)
-        .then((data: any) => {
-          if (data.status === "success" && data.results) {
-            setRecentTests(data.results);
-          }
-        })
-        .catch((e) => console.error(e));
+    const userId = localStorage.getItem("user_id");
+    if (!userId) {
+      setError("User not logged in");
+      setLoading(false);
+      return;
     }
 
-    return () => window.removeEventListener("profileUpdated", updateName);
+    const fetchData = async () => {
+      try {
+        const data = await api.getHomeScreen(userId);
+        if (data.status === "success") {
+          setDashboardData(data);
+        } else {
+          setError(data.message || "Failed to fetch dashboard data");
+        }
+      } catch (err: any) {
+        setError(err.message || "Server error");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
   }, []);
+
+  const userName = dashboardData?.user?.name || localStorage.getItem("user_name") || "User";
+  
+  const currentAnalysis = dashboardData?.latest_analysis || dashboardData?.latest_survey;
+  const currentScore = currentAnalysis?.score ?? 0;
+  const analysisType = currentAnalysis?.type || (dashboardData?.latest_survey ? "Survey" : "Score");
+  const weeklyChange = 0;
+  
+  // Dynamic Top Products based on latest analysis
+  const topProducts = dashboardData?.latest_analysis?.product 
+    ? [
+        { 
+          name: dashboardData.latest_analysis.product, 
+          brand: "AI Recommended",
+          price: "Best Match",
+          match: 96,
+          image: ceraveMoisturizer, // Fallback image
+          icon: "⭐"
+        },
+        { 
+          name: "Gentle Skin Cleanser", 
+          brand: "by Cetaphil",
+          price: 15,
+          match: 94,
+          image: olayCream,
+          icon: "💧"
+        },
+      ]
+    : [
+        { 
+          name: "HydraGlow Moisturizer", 
+          brand: "by SkinLux",
+          price: 45,
+          match: 95,
+          image: ceraveMoisturizer,
+          icon: "💧"
+        },
+        { 
+          name: "Radiance Renewal Cream", 
+          brand: "by DermaLux",
+          price: 52,
+          match: 94,
+          image: olayCream,
+          icon: "💧"
+        },
+      ];
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Loader2 className="w-12 h-12 animate-spin text-purple-600" />
+      </div>
+    );
+  }
+
+  if (error && !dashboardData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6 text-center">
+        <Card className="p-8 max-w-md w-full">
+          <p className="text-red-500 mb-6 text-lg font-medium">{error}</p>
+          <Link to="/login">
+            <Button className="bg-purple-600 hover:bg-purple-700">Go to Login</Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -67,12 +120,11 @@ export function DashboardPage() {
         />
         
         <main className="p-8">
-          {/* Hero Card */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="mb-8"
+            className="mb-6"
           >
             <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-r from-purple-600 via-purple-500 to-teal-400 p-8 md:p-12">
               <div className="relative z-10 max-w-2xl">
@@ -91,136 +143,122 @@ export function DashboardPage() {
                   </Button>
                 </Link>
               </div>
-              
-              {/* Decorative Icon */}
               <div className="absolute right-8 top-1/2 -translate-y-1/2 opacity-20">
                 <Sparkles className="w-32 h-32 md:w-48 md:h-48 text-white" />
               </div>
             </Card>
           </motion.div>
 
-          {/* Stats Cards */}
-          <div className="grid md:grid-cols-3 gap-6 mb-8">
-            {/* Total Tests */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-            >
-              <Card className="p-6 border-0 shadow-md hover:shadow-lg transition-shadow">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center">
-                    <Activity className="w-6 h-6 text-purple-600" />
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="mb-6"
+          >
+            <Card className="p-6 border-0 shadow-lg bg-white/90 backdrop-blur-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <p className="text-sm text-gray-600">Latest Skin Score</p>
+                    <span className="text-[10px] font-bold bg-purple-100 text-purple-600 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      {analysisType}
+                    </span>
                   </div>
-                  <span className="text-xs font-medium text-purple-600 bg-purple-50 px-2 py-1 rounded">
-                    {stats.total_analyses} total
-                  </span>
+                  <h3 className="text-5xl font-bold text-gray-900">{currentScore}<span className="text-2xl text-gray-500">/100</span></h3>
                 </div>
-                <h3 className="text-4xl font-bold text-gray-900 mb-1">{stats.total_analyses}</h3>
-                <p className="text-sm text-gray-600">Skin Analyses Completed</p>
-              </Card>
-            </motion.div>
+                <div className="text-right">
+                  <div className="flex items-center gap-2 mb-2">
+                    <TrendingUp className="w-4 h-4 text-green-600" />
+                    <span className="text-green-600 font-semibold">+{weeklyChange} today</span>
+                  </div>
+                  <Link to="/results" state={{ analysis: currentAnalysis }}>
+                    <Button variant="link" className="text-purple-600 hover:text-purple-700 p-0 h-auto">
+                      View Results →
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </Card>
+          </motion.div>
 
-            {/* Latest Percentage */}
+          <div className="grid grid-cols-2 gap-4 mb-6">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
             >
-              <Card className="p-6 border-0 shadow-md hover:shadow-lg transition-shadow">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-                    <CheckCircle2 className="w-6 h-6 text-green-600" />
+              <Link to="/scan">
+                <Card className="p-6 border-0 shadow-md hover:shadow-lg transition-all cursor-pointer group bg-white text-center">
+                  <div className="w-16 h-16 mx-auto rounded-full bg-purple-100 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <Scan className="w-8 h-8 text-purple-600" />
                   </div>
-                  <span className="text-xs font-medium text-green-700 bg-green-100 px-2 py-1 rounded">
-                    Healthy
-                  </span>
-                </div>
-                <h3 className="text-4xl font-bold text-gray-900 mb-1">{stats.latest_score}%</h3>
-                <p className="text-sm text-gray-600 mb-3">Current Skin Health Score</p>
-                
-                {/* Progress Bar */}
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="bg-gradient-to-r from-green-500 to-green-400 h-2 rounded-full transition-all"
-                    style={{ width: `${stats.latest_score}%` }}
-                  />
-                </div>
-              </Card>
+                  <p className="font-semibold text-gray-900">Skin Analysis</p>
+                </Card>
+              </Link>
             </motion.div>
 
-            {/* Last Assessment */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
+              transition={{ duration: 0.5, delay: 0.25 }}
             >
-              <Card className="p-6 border-0 shadow-md hover:shadow-lg transition-shadow">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center">
-                    <Calendar className="w-6 h-6 text-teal-600" />
+              <Link to="/recommendations">
+                <Card className="p-6 border-0 shadow-md hover:shadow-lg transition-all cursor-pointer group bg-white text-center">
+                  <div className="w-16 h-16 mx-auto rounded-full bg-purple-100 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <ShoppingBag className="w-8 h-8 text-purple-600" />
                   </div>
-                  <span className="text-xs font-medium text-teal-700 bg-teal-50 px-2 py-1 rounded">
-                    Recent
-                  </span>
-                </div>
-                <h3 className="text-2xl font-bold text-gray-900 mb-1">{stats.latest_date}</h3>
-                <p className="text-sm text-gray-600">Last Skin Analysis</p>
-              </Card>
+                  <p className="font-semibold text-gray-900">Recommendations</p>
+                </Card>
+              </Link>
             </motion.div>
           </div>
 
-          {/* Recent Tests Section */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.4 }}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900">Recent Skin Analyses</h2>
-              <Link to="/history">
-                <Button variant="link" className="text-purple-600 hover:text-purple-700">
+              <h2 className="text-xl font-bold text-gray-900">Your Top Match</h2>
+              <Link to="/recommendations">
+                <Button variant="link" className="text-purple-600 hover:text-purple-700 p-0 h-auto">
                   View All →
                 </Button>
               </Link>
             </div>
 
-            <Card className="border-0 shadow-md">
-              <div className="divide-y divide-gray-200">
-                {recentTests.map((test, index) => (
-                  <div 
-                    key={index}
-                    className="p-5 hover:bg-gray-50 transition-colors"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
-                          <Activity className="w-5 h-5 text-purple-600" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-gray-900">{test.date}</p>
-                          <p className="text-sm text-gray-500">
-                            Main Concerns: {test.concerns.join(", ")}
-                          </p>
-                        </div>
+            <div className="space-y-4">
+              {topProducts.map((product, index) => (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.3, delay: 0.5 + index * 0.1 }}
+                >
+                  <Card className="p-5 border-0 shadow-md hover:shadow-lg transition-shadow bg-white">
+                    <div className="flex items-center gap-4">
+                      <div className="w-16 h-16 rounded-xl bg-white flex items-center justify-center flex-shrink-0 overflow-hidden border border-purple-100 shadow-inner">
+                        <img 
+                          src={product.image} 
+                          alt={product.name} 
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <div className="text-right">
-                        <div className="flex items-center gap-2">
-                          <span className="text-2xl font-bold text-purple-600">{test.score}%</span>
-                          <span className={`text-xs px-2 py-1 rounded ${
-                            test.status === "Excellent" 
-                              ? "bg-green-100 text-green-700"
-                              : "bg-blue-100 text-blue-700"
-                          }`}>
-                            {test.status}
+                      <div className="flex-1">
+                        <div className="mb-1">
+                          <span className="text-xs font-semibold text-purple-600 bg-purple-100 px-2 py-1 rounded">
+                            {product.match}% MATCH
                           </span>
                         </div>
+                        <h3 className="font-semibold text-gray-900 mb-1">{product.name}</h3>
+                        <p className="text-sm text-gray-600 mb-1">{product.brand}</p>
+                        <p className="text-lg font-bold text-gray-900">${product.price}</p>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
           </motion.div>
         </main>
       </div>

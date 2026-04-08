@@ -16,35 +16,23 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-
-  // during development we proxy API requests through the dev server so
-  // the browser thinks the request is same-origin and CORS is avoided.
   server: {
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:5000',
+        target: 'http://180.235.121.253:8149',
         changeOrigin: true,
-        secure: false,
+      },
+      '/static': {
+        target: 'http://180.235.121.253:8149',
+        changeOrigin: true,
+      },
+      '/upload-profile': {
+        target: 'http://180.235.121.253:8149',
+        changeOrigin: true,
       },
       '/skin-score': {
-        target: 'http://127.0.0.1:5000',
+        target: 'http://180.235.121.253:8149',
         changeOrigin: true,
-        secure: false,
-      },
-      '/analyze': {
-        target: 'http://127.0.0.1:5000',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/forgot-password': {
-        target: 'http://127.0.0.1:5000',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/reset-password': {
-        target: 'http://127.0.0.1:5000',
-        changeOrigin: true,
-        secure: false,
       },
     },
   },

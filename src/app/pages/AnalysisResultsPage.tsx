@@ -1,186 +1,157 @@
 import { motion } from "motion/react";
-import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { useNavigate, useLocation } from "react-router";
-import { Bug, Smile, CheckCircle2, ArrowLeft, Home, User, AlertCircle } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { 
+  Bug, 
+  UserCircle, 
+  TrendingUp, 
+  CheckCircle2,
+  ArrowLeft 
+} from "lucide-react";
 
 export function AnalysisResultsPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const result: any = location.state?.result || {};
 
-  // Prioritize the enriched 'issues' array from our improved backend
-  const firstIssue = result.issues && result.issues.length > 0 ? result.issues[0] : null;
-
-  const rawIssueName = firstIssue 
-    ? firstIssue.name 
-    : (result.detected_issue && result.detected_issue !== "none" ? result.detected_issue : null);
-
-  const primaryIssueName = rawIssueName
-    ? rawIssueName.split("_").map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
-    : "No major issues";
-    
-  // Use the confidence of the specific issue, fallback to overall confidence
-  const primaryConfidence = firstIssue?.confidence 
-    ? `${firstIssue.confidence}%` 
-    : (result.confidence ? `${result.confidence}%` : "99.95%");
+  // Main Analysis Info from ScanPage
+  const analysis = location.state?.analysis;
   
-  // Skin type formatting
-  const skinTypeStr = result.skin_type 
-    ? result.skin_type.charAt(0).toUpperCase() + result.skin_type.slice(1) 
-    : "Dry";
+  const skinScore = analysis?.skin_score ?? 85.0;
+  const skinType = analysis?.skin_type ? analysis.skin_type.charAt(0).toUpperCase() + analysis.skin_type.slice(1) : "Normal";
+  const mainIssue = analysis?.detected_issue ? analysis.detected_issue.split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') : "None";
+  const confidence = analysis?.confidence ?? 0;
 
-  // Use the tips from our improved backend (fallback to defaults if undefined)
-  const tips = result.tips || [
-    "Use Retinol at night",
-    "Apply Hyaluronic Acid serum",
-    "Use thick moisturizer",
-    "Daily sunscreen SPF 50"
+  const results = [
+    {
+      label: "Primary Issue",
+      value: mainIssue,
+      detail: confidence > 0 ? `Detected with ${confidence}% confidence` : "Inferred from analysis",
+      icon: Bug,
+      iconColor: "text-orange-600",
+      bgColor: "bg-orange-50",
+    },
+    {
+      label: "Skin Type",
+      value: skinType,
+      detail: "Based on scan analysis",
+      icon: UserCircle,
+      iconColor: "text-purple-600",
+      bgColor: "bg-purple-50",
+    },
+    {
+      label: "Health Score",
+      value: `${skinScore.toFixed(1)}/100`,
+      detail: skinScore >= 80 ? "Excellent health" : skinScore >= 60 ? "Good health" : "Needs attention",
+      icon: TrendingUp,
+      iconColor: skinScore >= 70 ? "text-emerald-600" : "text-amber-600",
+      bgColor: skinScore >= 70 ? "bg-emerald-50" : "bg-amber-50",
+    },
   ];
 
+  const recommendations = analysis?.tips || [analysis?.recommendation || "Maintain your daily skincare routine and stay hydrated."];
+
   return (
-    <div className="min-h-screen pt-20 pb-12 px-6 bg-white">
-      
-      <div className="container mx-auto max-w-lg">
-        {/* Navigation Buttons */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="flex gap-3 mb-6"
+    <div className="min-h-screen bg-white pb-12">
+      {/* Top Header/Status Bar Padding */}
+      {/* Top Header - Standard Back Button */}
+      <div className="pt-6 px-4">
+        <button 
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-2 p-2 text-gray-400 hover:text-gray-900 transition-colors"
         >
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-2 rounded-xl"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("/dashboard")}
-            className="flex items-center gap-2 rounded-xl"
-          >
-            <Home className="w-4 h-4" />
-            Dashboard
-          </Button>
-        </motion.div>
+          <ArrowLeft className="w-5 h-5" />
+          <span className="text-xs font-bold uppercase tracking-wider">Back</span>
+        </button>
+      </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="mb-6">
-            <h1 className="text-3xl font-bold font-serif tracking-tight text-gray-900 mb-1">
-              Analysis Results
-            </h1>
-            <p className="text-gray-500 font-medium">
-              Here's what our AI found about your skin
-            </p>
-          </div>
+      <div className="px-6 max-w-lg mx-auto">
+        {/* Header */}
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-extrabold text-[#111827] mb-1">Skin Analysis</h1>
+          <p className="text-gray-500 text-sm font-medium">Our AI findings for your skin profile</p>
+        </div>
 
-          {/* Primary Issue Card */}
-          <Card className="p-5 border border-gray-100 shadow-sm rounded-2xl mb-4 flex items-center gap-4 bg-white">
-            <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center flex-shrink-0">
-              <Bug className="w-6 h-6 text-orange-500" />
-            </div>
-            <div>
-              <p className="text-xs font-bold tracking-wider text-gray-400 uppercase mb-0.5">
-                Primary Issue
-              </p>
-              <h2 className="text-xl font-bold font-serif text-gray-900 leading-tight">
-                {primaryIssueName}
-              </h2>
-              <p className="text-xs text-gray-500 mt-0.5 font-medium">
-                Detected with {primaryConfidence} confidence
-              </p>
-            </div>
-          </Card>
-
-          {/* Skin Type Card */}
-          <Card className="p-5 border border-gray-100 shadow-sm rounded-2xl mb-8 flex items-center gap-4 bg-white">
-            <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
-              <Smile className="w-6 h-6 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-xs font-bold tracking-wider text-gray-400 uppercase mb-0.5">
-                Skin Type
-              </p>
-              <h2 className="text-xl font-bold font-serif text-gray-900 leading-tight">
-                {skinTypeStr}
-              </h2>
-              <p className="text-xs text-gray-500 mt-0.5 font-medium">
-                Inferred from analysis
-              </p>
-            </div>
-          </Card>
-
-          {/* Additional Issues (if any) */}
-          {result.issues && result.issues.length > 1 && (
-            <div className="mb-8">
-              <h3 className="text-lg font-bold font-serif text-gray-900 mb-3">Other Detections</h3>
-              <div className="grid grid-cols-2 gap-3">
-                {result.issues.slice(1).map((issue: any, idx: number) => (
-                  <div key={idx} className="bg-gray-50 rounded-xl p-3 border border-gray-100 flex items-center gap-3">
-                    <AlertCircle className="w-5 h-5 text-blue-400" />
-                    <div>
-                      <p className="text-sm font-semibold text-gray-800 capitalize">{issue.name.replace('_', ' ')}</p>
-                      <p className="text-xs text-gray-500">{issue.confidence}% cert.</p>
-                    </div>
-                  </div>
-                ))}
+        {/* Results Cards */}
+        <div className="space-y-4 mb-10">
+          {results.map((item, index) => (
+            <motion.div
+              key={index}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: index * 0.1 }}
+              className="flex items-center gap-4 p-5 bg-white rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+            >
+              <div className={`flex-shrink-0 w-12 h-12 rounded-2xl ${item.bgColor} flex items-center justify-center`}>
+                <item.icon className={`w-6 h-6 ${item.iconColor}`} />
               </div>
-            </div>
-          )}
+              <div className="flex-1">
+                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">{item.label}</p>
+                <div className="flex items-baseline justify-between">
+                  <p className="text-xl font-bold text-gray-900 leading-tight">{item.value}</p>
+                </div>
+                <p className="text-[12px] text-gray-400 font-medium mt-0.5">{item.detail}</p>
+              </div>
+            </motion.div>
+          ))}
+        </div>
 
-          {/* Recommendations Header */}
-          <h3 className="text-xl font-bold font-serif text-gray-900 mb-4">
-            Recommendations
-          </h3>
-
-          {/* Recommendations List */}
-          <div className="space-y-3 mb-8">
-            {tips.map((tip: string, index: number) => (
-              <motion.div
+        {/* Recommendations Section */}
+        <div className="mb-10">
+          <h2 className="text-lg font-bold text-gray-900 mb-4 px-1">Recommendations</h2>
+          <div className="space-y-3">
+            {recommendations.slice(0, 4).map((tip: string, index: number) => (
+              <motion.div 
                 key={index}
-                initial={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.3, delay: index * 0.1 }}
-                className="flex items-center gap-3 p-4 rounded-xl bg-[#e6f4fd] border border-blue-50/50"
+                transition={{ delay: 0.3 + index * 0.1 }}
+                className="flex items-start gap-4 p-4 bg-gradient-to-br from-blue-50 to-indigo-50/30 rounded-2xl border border-blue-100/50"
               >
-                <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                <span className="text-[15px] font-semibold text-[#0a4d7c]">
-                  {tip}
-                </span>
+                <div className="flex-shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+                    <CheckCircle2 className="w-4 h-4 text-blue-600" />
+                  </div>
+                </div>
+                <p className="text-sm font-semibold text-blue-900 leading-snug">{tip}</p>
               </motion.div>
             ))}
           </div>
+        </div>
 
-          {/* Action Buttons */}
-          <div className="space-y-4">
-            {/* If we have an overall skin score, we can show it or link to the specific product recommendations page */}
-            <Button
-              onClick={() => navigate("/recommendations", { state: { result } })}
-              className="w-full h-14 rounded-xl text-base font-bold bg-[#00a8f3] hover:bg-[#0096d9] text-white border-0 shadow-sm"
-            >
-              View Detailed Product Match
-            </Button>
-            
+        {/* Action Buttons */}
+        <div className="space-y-4">
+          <Button
+            onClick={() => navigate("/results", { state: { analysis } })}
+            className="w-full h-15 text-lg font-bold bg-[#3b82f6] hover:bg-blue-600 text-white rounded-2xl shadow-xl shadow-blue-200 transition-all active:scale-[0.98] border-none"
+          >
+            View Skin Health Score
+          </Button>
+          
+          <div className="grid grid-cols-2 gap-4">
             <Button
               onClick={() => navigate("/scan")}
               variant="outline"
-              className="w-full h-14 rounded-xl text-base font-bold border-2 border-[#00a8f3] text-[#00a8f3] hover:bg-[#f0f9ff]"
+              className="h-14 text-sm font-bold text-gray-600 border-gray-200 hover:bg-gray-50 bg-white rounded-xl transition-all active:scale-[0.98]"
             >
-              Take New Photo
+              Analyze Again
+            </Button>
+            <Button
+              onClick={() => navigate("/dashboard")}
+              variant="outline"
+              className="h-14 text-sm font-bold text-[#3b82f6] border-[#3b82f6]/20 hover:bg-blue-50 bg-white rounded-xl transition-all active:scale-[0.98]"
+            >
+              Go Home
             </Button>
           </div>
-        </motion.div>
+
+          <button
+            onClick={() => navigate("/dashboard")}
+            className="w-full py-2 text-sm font-bold text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            Back to Home
+          </button>
+        </div>
       </div>
     </div>
   );
 }
-

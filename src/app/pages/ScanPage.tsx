@@ -1,13 +1,26 @@
 import { useState, useRef, useEffect } from "react";
+import api from "../../api";
 import { motion } from "motion/react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { Upload, Camera, Loader2, Sparkles, X, Video, ClipboardList } from "lucide-react";
-import { useNavigate } from "react-router";
+import { Upload, Camera, Loader2, Sparkles, X, Video, ArrowLeft, Home } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import api, { recommendProducts } from "../../api";
-import { DashboardSidebar } from "../components/DashboardSidebar";
-import { DashboardTopBar } from "../components/DashboardTopBar";
+import { useFaceDetection, detectFaceFromFile } from "../hooks/useFaceDetection";
+
+const dataURLtoBlob = (dataurl: string) => {
+  const arr = dataurl.split(",");
+  const mimeMatch = arr[0].match(/:(.*?);/);
+  if (!mimeMatch) return null;
+  const mime = mimeMatch[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new Blob([u8arr], { type: mime });
+};
 
 export function ScanPage() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -16,9 +29,12 @@ export function ScanPage() {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isRequestingCamera, setIsRequestingCamera] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [isValidatingFace, setIsValidatingFace] = useState(false);
+  const [faceValidationMessage, setFaceValidationMessage] = useState<string>("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();
+  const { isReady: faceDetectionReady, error: faceDetectionError, detectFace } = useFaceDetection();
 
   useEffect(() => {
     return () => {
@@ -29,14 +45,33 @@ export function ScanPage() {
     };
   }, [stream]);
 
-  // Bind the media stream to the video element AFTER React renders it.
-  // The video element is conditionally rendered (only when isCameraActive),
-  // so we cannot set srcObject synchronously inside startCamera().
   useEffect(() => {
-    if (videoRef.current && stream) {
-      videoRef.current.srcObject = stream;
+    if (!stream || !videoRef.current) return;
+
+    const video = videoRef.current;
+    video.srcObject = stream;
+    video.muted = true;
+
+    const handleLoadedMetadata = () => {
+      video.play().catch((err) => {
+        console.error("Error playing video after metadata loaded:", err);
+        toast.error("Failed to start camera preview. Please refresh and try again.");
+      });
+    };
+
+    video.addEventListener("loadedmetadata", handleLoadedMetadata);
+
+    const playPromise = video.play();
+    if (playPromise !== undefined) {
+      playPromise.catch((err) => {
+        console.warn("Initial video play() failed, waiting for loadedmetadata", err);
+      });
     }
-  }, [stream, isCameraActive]);
+
+    return () => {
+      video.removeEventListener("loadedmetadata", handleLoadedMetadata);
+    };
+  }, [stream]);
 
   const startCamera = async () => {
     setIsRequestingCamera(true);
@@ -50,11 +85,20 @@ export function ScanPage() {
 
       toast.info("Requesting camera permission...", { duration: 2000 });
       
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: "user", width: 1280, height: 720 } 
-      });
-      // Set both states together — the useEffect above will bind srcObject
-      // once React re-renders and the <video> element appears.
+      // Stop any existing stream first
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+
+      const constraints = {
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
+
+      const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
       setStream(mediaStream);
       setIsCameraActive(true);
       setIsRequestingCamera(false);
@@ -86,27 +130,64 @@ export function ScanPage() {
     setIsCameraActive(false);
   };
 
-  const capturePhoto = () => {
+  const capturePhoto = async () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-
-      // Guard: ensure the video actually has dimensions (stream is active)
-      if (video.videoWidth === 0 || video.videoHeight === 0) {
-        toast.error("Camera is still loading. Please wait a moment and try again.");
+      
+      // Ensure video is loaded and playing
+      if (video.readyState !== video.HAVE_ENOUGH_DATA) {
+        toast.error("Video stream not ready. Please wait a moment and try again.");
         return;
       }
 
+      // Set canvas dimensions to match video
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
+
+      // Check if dimensions are valid
+      if (canvas.width === 0 || canvas.height === 0) {
+        toast.error("Unable to capture video. Please try again.");
+        return;
+      }
+
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        ctx.drawImage(video, 0, 0);
-        const imageData = canvas.toDataURL("image/jpeg", 0.92);
-        setUploadedImage(imageData);
-        stopCamera();
-        toast.success("Photo captured!");
+        // Mirror the image horizontally to match selfie camera behavior
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        // Validate face in the captured image
+        setIsValidatingFace(true);
+        setFaceValidationMessage("🔍 Validating face...");
+        
+        try {
+          const result = await detectFace(canvas);
+          setFaceValidationMessage(result.message);
+          
+          if (!result.success) {
+            toast.error(result.message);
+            setIsValidatingFace(false);
+            return;
+          }
+
+          // Face validation passed
+          const imageData = canvas.toDataURL("image/jpeg", 0.95);
+          setUploadedImage(imageData);
+          stopCamera();
+          toast.success("✅ Face validated! Photo captured successfully!");
+        } catch (err) {
+          console.error("Face detection error:", err);
+          toast.error("Error validating face. Please try again.");
+        } finally {
+          setIsValidatingFace(false);
+        }
+      } else {
+        toast.error("Failed to capture photo. Please try again.");
       }
+    } else {
+      toast.error("Camera not ready. Please try again.");
     }
   };
 
@@ -136,86 +217,110 @@ export function ScanPage() {
     }
   };
 
-  const handleFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result;
-      if (typeof result === "string" && result.startsWith("data:image/")) {
-        setUploadedImage(result);
-        toast.success("Image uploaded successfully!");
-      } else {
-        console.error("FileReader produced non-data-url result", result);
-        toast.error("Failed to read image file. Please choose a different photo.");
+  const handleFile = async (file: File) => {
+    // First validate the file is an image
+    if (!file.type.startsWith('image/')) {
+      toast.error("❌ Please upload a valid image file.");
+      return;
+    }
+
+    // Show loading message
+    setIsValidatingFace(true);
+    setFaceValidationMessage("📸 Loading image...");
+    const loadingToast = toast.loading("Validating image...");
+
+    try {
+      setFaceValidationMessage("🔍 Detecting face...");
+      const result = await detectFaceFromFile(file);
+      setFaceValidationMessage(result.message);
+
+      if (!result.success) {
+        toast.dismiss(loadingToast);
+        toast.error(result.message);
+        setIsValidatingFace(false);
+        return;
       }
-    };
-    reader.onerror = () => {
-      console.error("Error reading file", reader.error);
-      toast.error("Unable to load image. Please try again.");
-    };
-    reader.readAsDataURL(file);
+
+      // Face validation passed - read the file
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setUploadedImage(e.target?.result as string);
+        toast.dismiss(loadingToast);
+        toast.success("✅ Face validated! Image uploaded successfully!");
+        setIsValidatingFace(false);
+        setFaceValidationMessage("");
+      };
+      reader.readAsDataURL(file);
+    } catch (err: any) {
+      console.error("File handling error:", err);
+      toast.dismiss(loadingToast);
+      toast.error("Error validating image: " + (err.message || "Unknown error"));
+      setIsValidatingFace(false);
+    }
   };
 
   const handleAnalyze = async () => {
     if (!uploadedImage) return;
+    
     setIsAnalyzing(true);
-    toast.loading("Sending image to server...");
-
+    const toastId = toast.loading("Analyzing your skin with AI...");
+    
     try {
-      // try to convert whatever string we were given into a blob; this
-      // covers data URLs, blob URLs, etc.  catching problems lets us show
-      // a friendly message rather than crashing the server.
-      let blob: Blob;
-      try {
-        blob = await (await fetch(uploadedImage)).blob();
-      } catch (e) {
-        console.warn("failed to fetch blob from uploadedImage:", uploadedImage, e);
-        throw new Error("Invalid image data; please choose a different photo.");
-      }
-      if (blob.size === 0) {
-        throw new Error("Image blob is empty");
-      }
+      const blob = dataURLtoBlob(uploadedImage);
+      if (!blob) throw new Error("Failed to process image");
 
-      const user_id = localStorage.getItem("user_id") || "";
-      const resp = await api.aiSkinDetect(blob, user_id);
-      // optionally save recommendation in sqlite backend
-      try {
-        await recommendProducts(user_id, resp.confidence);
-      } catch (e) {
-        console.warn("could not save recommendation", e);
-      }
-      setIsAnalyzing(false);
-      toast.dismiss();
-      toast.success("Analysis complete!");
-      navigate("/analysis-results", { state: { photoUrl: uploadedImage, result: resp } });
+      const userId = localStorage.getItem("user_id") || 1; // Fallback to 1 if not logged in
+      
+      const result = await api.aiSkinDetect(blob, userId);
+      
+      toast.dismiss(toastId);
+      
+      navigate("/analysis-results", { 
+        state: { 
+          photoUrl: uploadedImage,
+          analysis: result
+        } 
+      });
     } catch (err: any) {
+      console.error("Analysis failed:", err);
+      toast.dismiss(toastId);
+      toast.error("Analysis failed: " + (err.message || "Unknown error"));
+    } finally {
       setIsAnalyzing(false);
-      toast.dismiss();
-      console.error(err);
-      // strip HTML if the error is the Flask debug page
-      let msg = err.message || "Unable to analyze";
-      const htmlIndex = msg.indexOf("<!doctype");
-      if (htmlIndex !== -1) {
-        msg = msg.substring(0, htmlIndex);
-      }
-      // special handling for OpenCV decode errors
-      if (msg.includes("cv2.error") || msg.includes("!buf.empty")) {
-        msg = "Received invalid image from client; please try a different photo.";
-      }
-      toast.error(msg);
     }
   };
 
   return (
-    <div className="flex">
-      <DashboardSidebar />
-      <div className="flex-1 ml-64">
-        <DashboardTopBar title="Skin Analysis" subtitle="Upload or take a photo for AI-powered skin analysis" />
-        <div className="min-h-screen pt-24 pb-12 px-6">
-          <div className="absolute inset-0 bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 -z-10" />
-          
-          <div className="container mx-auto max-w-4xl">
+    <div className="min-h-screen pt-12 pb-12 px-6">
+      <div className="absolute inset-0 bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 -z-10" />
+      
+      <div className="container mx-auto max-w-4xl">
         {/* Navigation Buttons */}
-        {/* Removed - Now using DashboardSidebar */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="flex gap-3 mb-6"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(-1)}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/dashboard")}
+            className="flex items-center gap-2"
+          >
+            <Home className="w-4 h-4" />
+            Dashboard
+          </Button>
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -244,29 +349,71 @@ export function ScanPage() {
                 <div className="relative rounded-2xl overflow-hidden bg-black">
                   <video
                     ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
+                    autoPlay={true}
+                    playsInline={true}
+                    muted={true}
                     className="w-full h-96 object-cover"
+                    style={{ transform: 'scaleX(-1)' }}
+                  />
+                  <canvas
+                    ref={canvasRef}
+                    className="hidden"
                   />
                   <div className="absolute inset-0 border-4 border-purple-500/50 rounded-2xl pointer-events-none" />
+                  
+                  {!faceDetectionReady && (
+                    <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center rounded-2xl">
+                      <div className="text-center text-white">
+                        <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3" />
+                        <p className="text-sm">Loading face detection models...</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
+
+                {faceDetectionError && (
+                  <div className="p-4 rounded-xl bg-red-50 border border-red-200">
+                    <p className="text-sm text-red-700">
+                      ⚠️ Face detection unavailable: {faceDetectionError}
+                    </p>
+                  </div>
+                )}
+
+                {isValidatingFace && (
+                  <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <p className="text-sm text-blue-700">{faceValidationMessage}</p>
+                    </div>
+                  </div>
+                )}
                 
                 <div className="flex gap-4">
                   <Button
                     variant="outline"
                     className="flex-1"
                     onClick={stopCamera}
+                    disabled={isValidatingFace}
                   >
                     <X className="w-4 h-4 mr-2" />
                     Cancel
                   </Button>
                   <Button
-                    className="flex-1 bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 hover:opacity-90"
+                    className="flex-1 bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 hover:opacity-90 disabled:opacity-50"
                     onClick={capturePhoto}
+                    disabled={isValidatingFace || !faceDetectionReady}
                   >
-                    <Camera className="w-4 h-4 mr-2" />
-                    Capture Photo
+                    {isValidatingFace ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Validating...
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4 mr-2" />
+                        Capture Photo
+                      </>
+                    )}
                   </Button>
                 </div>
               </div>
@@ -298,10 +445,11 @@ export function ScanPage() {
                   <h3 className="text-2xl mb-3">Upload or Take a Photo</h3>
                   <p className="text-gray-600 mb-6">Choose an option below to get started</p>
                   
-                  <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                  <div className="flex flex-col sm:flex-row gap-4 justify-center">
                     <Button
                       type="button"
-                      className="bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 hover:opacity-90"
+                      size="lg"
+                      className="bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 hover:opacity-90 py-6 text-lg"
                       onClick={startCamera}
                       disabled={isRequestingCamera}
                     >
@@ -312,36 +460,25 @@ export function ScanPage() {
                         </>
                       ) : (
                         <>
-                          <Video className="w-4 h-4 mr-2" />
+                          <Video className="w-5 h-5 mr-2" />
                           Take Selfie
                         </>
                       )}
                     </Button>
                     <Button
                       type="button"
+                      size="lg"
                       variant="outline"
+                      className="py-6 text-lg"
                       onClick={() => document.getElementById("file-upload")?.click()}
                       disabled={isRequestingCamera}
                     >
-                      <Upload className="w-4 h-4 mr-2" />
+                      <Upload className="w-5 h-5 mr-2" />
                       Upload Photo
                     </Button>
                   </div>
                   
-                  <div className="mt-6 pt-6 border-t border-gray-200">
-                    <p className="text-sm text-gray-600 mb-3">Or complete a survey for better results</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full sm:w-auto border-purple-300 text-purple-600 hover:bg-purple-50"
-                      onClick={() => navigate("/survey")}
-                    >
-                      <ClipboardList className="w-4 h-4 mr-2" />
-                      Take Skin Survey
-                    </Button>
-                  </div>
-                  
-                  <p className="text-xs text-gray-500 mt-4">
+                  <p className="text-xs text-gray-500 mt-6">
                     On mobile? You can also use the upload option to take a photo with your camera app.
                   </p>
                 </div>
@@ -353,10 +490,6 @@ export function ScanPage() {
                     src={uploadedImage} 
                     alt="Uploaded face" 
                     className="w-full h-96 object-cover"
-                    onError={() => {
-                      toast.error("Failed to load image preview");
-                      setUploadedImage(null);
-                    }}
                   />
                   {isAnalyzing && (
                     <div className="absolute inset-0 bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-blue-500/20 backdrop-blur-sm flex items-center justify-center">
@@ -409,6 +542,25 @@ export function ScanPage() {
                   </p>
                 </div>
               )}
+
+              {!faceDetectionReady && !faceDetectionError && (
+                <div className="p-4 rounded-xl bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                    <p className="text-xs text-blue-700">
+                      ⏳ Face detection models are loading. This happens automatically on first use.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {faceDetectionError && (
+                <div className="p-4 rounded-xl bg-gradient-to-r from-red-50 to-orange-50 border border-red-200">
+                  <p className="text-xs text-red-700">
+                    ⚠️ Face detection unavailable: {faceDetectionError}
+                  </p>
+                </div>
+              )}
               
               <div className="p-6 rounded-xl bg-gradient-to-r from-blue-50 to-purple-50">
                 <h4 className="font-medium mb-3 text-gray-900">Tips for best results:</h4>
@@ -425,6 +577,10 @@ export function ScanPage() {
                     <span className="text-purple-500 mt-0.5">•</span>
                     <span>Ensure your entire face is visible and in focus</span>
                   </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-purple-500 mt-0.5">•</span>
+                    <span>Only one person should be in the photo</span>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -433,9 +589,7 @@ export function ScanPage() {
 
         {/* Hidden canvas for photo capture */}
         <canvas ref={canvasRef} className="hidden" />
-        </div>
       </div>
-    </div>
     </div>
   );
 }

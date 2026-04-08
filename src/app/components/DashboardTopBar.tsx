@@ -1,7 +1,7 @@
 import { ArrowLeft, Home } from "lucide-react";
-import { useNavigate } from "react-router";
-import { Button } from "./ui/button";
+import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { Button } from "./ui/button";
 
 interface DashboardTopBarProps {
   title: string;
@@ -12,22 +12,35 @@ interface DashboardTopBarProps {
 
 export function DashboardTopBar({ title, subtitle, showBackButton = false, backPath }: DashboardTopBarProps) {
   const navigate = useNavigate();
-  const [userName, setUserName] = useState("Sarah Johnson");
-
+  const [userName, setUserName] = useState(localStorage.getItem("user_name") || "User");
+  
   useEffect(() => {
-    const updateName = () => {
-      const storedName = localStorage.getItem("full_name");
-      if (storedName) setUserName(storedName);
+    // Refresh name when component mounts
+    const name = localStorage.getItem("user_name");
+    if (name) setUserName(name);
+
+    // Listen for local storage changes from other components/pages
+    const handleStorageChange = () => {
+      const updatedName = localStorage.getItem("user_name");
+      if (updatedName) setUserName(updatedName);
     };
+
+    window.addEventListener("storage", handleStorageChange);
+    // Also listen for a custom event in case of same-tab updates
+    window.addEventListener("profileUpdate", handleStorageChange);
     
-    updateName();
-    window.addEventListener("profileUpdated", updateName);
-    return () => window.removeEventListener("profileUpdated", updateName);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("profileUpdate", handleStorageChange);
+    };
   }, []);
 
   const userInitials = userName
-    ? userName.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase()
-    : "U";
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .substring(0, 2) || "U";
 
   const handleBack = () => {
     if (backPath) {
@@ -69,7 +82,7 @@ export function DashboardTopBar({ title, subtitle, showBackButton = false, backP
 
         <div 
           className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
-          onClick={() => navigate("/profile")}
+          onClick={() => navigate("/settings?view=profile")}
         >
           <div className="text-right">
             <p className="text-sm font-medium text-gray-900">{userName}</p>

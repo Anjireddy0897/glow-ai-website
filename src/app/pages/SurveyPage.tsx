@@ -4,10 +4,9 @@ import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
 import { Progress } from "../components/ui/progress";
-import { useNavigate } from "react-router";
+import { useNavigate } from "react-router-dom";
 import { Check, ArrowLeft, Home } from "lucide-react";
 import { toast } from "sonner";
-import api from "../../api";
 
 interface SurveyData {
   skinType: string;
@@ -163,37 +162,14 @@ export function SurveyPage() {
     }
   };
 
-  const handleContinue = async () => {
+  const handleContinue = () => {
     if (currentStep < totalSteps - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      toast.loading("Submitting survey...");
-      try {
-        const user_id = localStorage.getItem("user_id");
-        // backend expects snake_case field names; map our camelCase state accordingly
-        const payload = {
-          user_id,
-          skin_type: surveyData.skinType,
-          concerns: surveyData.concerns,
-          sensitivity: surveyData.sensitivity,
-          climate: surveyData.climate,
-          ingredients: surveyData.ingredients,
-          allergies: surveyData.allergies,
-        };
-        const resp = await api.submitSurvey(payload);
-        toast.dismiss();
-        if (resp.status === "success") {
-          toast.success("Survey submitted!");
-          // backend returns skin_score, so pass it along
-          navigate("/survey-results", { state: { skin_score: resp.skin_score } });
-        } else {
-          toast.error(resp.message || "Unable to submit survey");
-        }
-      } catch (err: any) {
-        toast.dismiss();
-        console.error(err);
-        toast.error(err.message || "Server error");
-      }
+      toast.success("Survey completed! Calculating your skin score...");
+      setTimeout(() => {
+        navigate("/survey-results");
+      }, 1000);
     }
   };
 

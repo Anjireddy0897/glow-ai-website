@@ -2,36 +2,49 @@ import { motion } from "motion/react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Calendar, TrendingUp, TrendingDown, Eye, Activity } from "lucide-react";
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import { DashboardSidebar } from "../components/DashboardSidebar";
 import { DashboardTopBar } from "../components/DashboardTopBar";
-import { useState, useEffect } from "react";
-import api from "../../api";
 
 export function HistoryPage() {
-  const [scanHistory, setScanHistory] = useState<any[]>([]);
-
-  useEffect(() => {
-    const user_id = localStorage.getItem("user_id");
-    if (user_id) {
-      api.getHistory(user_id)
-        .then((rec) => {
-          // the backend currently returns last recommendation; you can adapt
-          setScanHistory([
-            {
-              id: 1,
-              date: new Date().toLocaleDateString(),
-              score: rec.skin_score,
-              skinType: "",
-              change: 0,
-              concerns: [],
-              time: new Date().toLocaleTimeString(),
-            },
-          ]);
-        })
-        .catch((e) => console.error(e));
-    }
-  }, []);
+  const scanHistory = [
+    { 
+      id: 1,
+      date: "March 5, 2026", 
+      score: 86, 
+      skinType: "Combination",
+      change: +4,
+      concerns: ["Hydration", "Fine Lines"],
+      time: "10:30 AM"
+    },
+    { 
+      id: 2,
+      date: "February 28, 2026", 
+      score: 82, 
+      skinType: "Combination",
+      change: +3,
+      concerns: ["Dullness", "Large Pores"],
+      time: "2:15 PM"
+    },
+    { 
+      id: 3,
+      date: "February 15, 2026", 
+      score: 79, 
+      skinType: "Combination",
+      change: -2,
+      concerns: ["Texture", "Hydration"],
+      time: "9:45 AM"
+    },
+    { 
+      id: 4,
+      date: "February 1, 2026", 
+      score: 81, 
+      skinType: "Combination",
+      change: +5,
+      concerns: ["Fine Lines", "Brightness"],
+      time: "11:20 AM"
+    },
+  ];
 
   const averageScore = Math.round(scanHistory.reduce((acc, scan) => acc + scan.score, 0) / scanHistory.length);
   const totalScans = scanHistory.length + 4;

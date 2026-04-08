@@ -1,5 +1,5 @@
-import { Link, useLocation } from "react-router";
-import { Sparkles, LayoutDashboard, ScanFace, History, Settings, LogOut } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Sparkles, LayoutDashboard, ScanFace, Settings, LogOut } from "lucide-react";
 
 export function DashboardSidebar() {
   const location = useLocation();

@@ -1,0 +1,9 @@
+@echo off
+echo Adding all changes...
+git add .
+echo Committing changes...
+git commit -m "update files"
+echo Pushing to GitHub...
+git push origin main
+echo Done!
+pause

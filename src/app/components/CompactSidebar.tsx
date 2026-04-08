@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { 
   LayoutDashboard, 
@@ -23,6 +23,11 @@ export function CompactSidebar() {
       name: "Skin Analysis", 
       path: "/scan", 
       icon: Scan,
+    },
+    { 
+      name: "Analysis History", 
+      path: "/history", 
+      icon: History,
     },
     { 
       name: "Account Settings", 

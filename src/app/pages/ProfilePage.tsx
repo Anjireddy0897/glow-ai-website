@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -7,32 +7,14 @@ import { Label } from "../components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { Separator } from "../components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { useNavigate } from "react-router";
-import { User, Calendar, Settings, LogOut, Camera } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { User, Mail, Calendar, Settings, LogOut, Camera, ArrowLeft, Home } from "lucide-react";
 import { toast } from "sonner";
-import api from "../../api";
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const updateProfileData = () => {
-      const storedName = localStorage.getItem("full_name");
-      const storedEmail = localStorage.getItem("email");
-      if (storedName) setName(storedName);
-      if (storedEmail) setEmail(storedEmail);
-    };
-    updateProfileData();
-    window.addEventListener("profileUpdated", updateProfileData);
-    return () => window.removeEventListener("profileUpdated", updateProfileData);
-  }, []);
-
-  const userInitials = name
-    ? name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase()
-    : "U";
+  const [name, setName] = useState("Sarah Johnson");
+  const [email, setEmail] = useState("sarah.johnson@email.com");
 
   const scanHistory = [
     { date: "March 5, 2026", score: 78, skinType: "Combination", trend: "+4" },
@@ -42,29 +24,8 @@ export function ProfilePage() {
     { date: "January 20, 2026", score: 64, skinType: "Dry", trend: "-" },
   ];
 
-  const handleSaveProfile = async () => {
-    const user_id = localStorage.getItem("user_id");
-    if (!user_id) {
-      toast.error("User not found. Please log in again.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await api.updateProfile(user_id, name, email);
-      if (res.status === "success") {
-        toast.success("Profile updated successfully!");
-        localStorage.setItem("full_name", name);
-        localStorage.setItem("email", email);
-        window.dispatchEvent(new Event("profileUpdated"));
-      } else {
-        toast.error(res.message || "Failed to update profile");
-      }
-    } catch (error: any) {
-      toast.error(error.message || "Failed to update profile");
-    } finally {
-      setLoading(false);
-    }
+  const handleSaveProfile = () => {
+    toast.success("Profile updated successfully!");
   };
 
   const handleLogout = () => {
@@ -77,6 +38,33 @@ export function ProfilePage() {
       <div className="absolute inset-0 bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 -z-10" />
       
       <div className="container mx-auto max-w-5xl">
+        {/* Navigation Buttons */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="flex gap-3 mb-6"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(-1)}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/dashboard")}
+            className="flex items-center gap-2"
+          >
+            <Home className="w-4 h-4" />
+            Dashboard
+          </Button>
+        </motion.div>
+
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -97,7 +85,7 @@ export function ProfilePage() {
                 <div className="relative inline-block mb-4">
                   <Avatar className="w-24 h-24">
                     <AvatarImage src="https://images.unsplash.com/photo-1644222643716-38f3b2828de6?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx3b21hbiUyMHNraW5jYXJlJTIwbmF0dXJhbCUyMGJlYXV0eXxlbnwxfHx8fDE3NzI2ODMzNzB8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral" />
-                    <AvatarFallback>{userInitials}</AvatarFallback>
+                    <AvatarFallback>SJ</AvatarFallback>
                   </Avatar>
                   <button className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-r from-pink-500 to-purple-500 flex items-center justify-center text-white shadow-lg hover:opacity-90">
                     <Camera className="w-4 h-4" />
@@ -202,10 +190,9 @@ export function ProfilePage() {
                   <Button
                     className="w-full bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 hover:opacity-90"
                     onClick={handleSaveProfile}
-                    disabled={loading}
                   >
                     <Settings className="w-4 h-4 mr-2" />
-                    {loading ? "Saving..." : "Save Changes"}
+                    Save Changes
                   </Button>
                 </TabsContent>
 

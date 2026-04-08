@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { Button } from "../components/ui/button";
 import { FeatureCard } from "../components/FeatureCard";
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import { Sparkles, Camera, Target, Trophy, ArrowRight } from "lucide-react";
 
 export function LandingPage() {

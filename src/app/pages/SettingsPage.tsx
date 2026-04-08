@@ -12,16 +12,19 @@ import {
   ChevronRight,
   ArrowLeft,
   Calendar,
-  Users
+  Users,
+  MessageCircle,
+  FileQuestion,
+  Loader2
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { DashboardSidebar } from "../components/DashboardSidebar";
 import { DashboardTopBar } from "../components/DashboardTopBar";
 import api from "../../api";
 
-type ViewType = "menu" | "profile-info";
+type ViewType = "menu" | "profile-info" | "help-support";
 
 export function SettingsPage() {
   const navigate = useNavigate();
@@ -37,24 +40,43 @@ export function SettingsPage() {
   }, [searchParams]);
   
   // Profile form state
-  const [name, setName] = useState("Sarah Johnson");
-  const [age, setAge] = useState("28");
-  const [gender, setGender] = useState("Female");
+  const [name, setName] = useState("");
+  const [age, setAge] = useState("");
+  const [gender, setGender] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Load profile data
   useEffect(() => {
-    const updateProfileData = () => {
-      const storedName = localStorage.getItem("full_name");
-      const storedEmail = localStorage.getItem("email");
-      if (storedName) setName(storedName);
-      if (storedEmail) setEmail(storedEmail);
+    const userId = localStorage.getItem("user_id");
+    if (!userId) {
+      toast.error("Please log in to view your profile");
+      navigate("/login");
+      return;
+    }
+
+    const loadProfile = async () => {
+      try {
+        const data = await api.getHomeScreen(userId);
+        if (data.status === "success" && data.user) {
+          setName(data.user.name || "");
+          setEmail(data.user.email || "");
+          setAge(data.user.age || "");
+          setGender(data.user.gender || "");
+          
+          // Sync with local storage
+          localStorage.setItem("user_name", data.user.name || "");
+          localStorage.setItem("user_email", data.user.email || "");
+          window.dispatchEvent(new Event("profileUpdate"));
+        }
+      } catch (err) {
+        console.error("Failed to load profile:", err);
+      }
     };
-    updateProfileData();
-    window.addEventListener("profileUpdated", updateProfileData);
-    return () => window.removeEventListener("profileUpdated", updateProfileData);
-  }, []);
+
+    loadProfile();
+  }, [navigate]);
 
   const handleLogout = () => {
     toast.success("You've been logged out. See you soon!");
@@ -62,33 +84,30 @@ export function SettingsPage() {
   };
 
   const handleSaveProfile = async () => {
-    const user_id = localStorage.getItem("user_id");
-    if (!user_id) {
-      toast.error("User not found. Please log in again.");
-      return;
-    }
+    const userId = localStorage.getItem("user_id");
+    if (!userId) return;
 
     setLoading(true);
     try {
-      const res = await api.updateProfile(user_id, name, email);
-      if (res.status === "success") {
-        toast.success("Profile information updated successfully!");
-        localStorage.setItem("full_name", name);
-        localStorage.setItem("email", email);
-        window.dispatchEvent(new Event("profileUpdated"));
-        setCurrentView("menu");
-      } else {
-        toast.error(res.message || "Failed to update profile");
-      }
-    } catch (error: any) {
-      toast.error(error.message || "Failed to update profile");
+      await api.updateProfile(userId, name, email, age, gender);
+      
+      // Update local storage if name changed
+      localStorage.setItem("user_name", name);
+      localStorage.setItem("user_email", email);
+      
+      // Dispatch custom event for immediate UI update
+      window.dispatchEvent(new Event("profileUpdate"));
+      
+      toast.success("Profile updated successfully");
+    } catch (err: any) {
+      toast.error("Failed to update profile: " + (err.message || "Unknown error"));
     } finally {
       setLoading(false);
     }
   };
 
   const handleHelpSupport = () => {
-    toast.info("Help & Support feature coming soon!");
+    setCurrentView("help-support");
   };
 
   // Main menu view
@@ -299,9 +318,106 @@ export function SettingsPage() {
               disabled={loading}
               className="w-full bg-gradient-to-r from-purple-600 to-blue-500 hover:opacity-90"
             >
-              {loading ? "Saving..." : "Save Changes"}
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save Changes"
+              )}
             </Button>
           </div>
+        </div>
+      </Card>
+    </motion.div>
+  );
+
+  // Help & Support view
+  const renderHelpSupportView = () => (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      transition={{ duration: 0.3 }}
+    >
+      <Card className="p-6 border-0 shadow-md">
+        {/* Back Button */}
+        <Button
+          variant="ghost"
+          onClick={() => setCurrentView("menu")}
+          className="mb-6 -ml-2 text-gray-600 hover:text-gray-900"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Settings
+        </Button>
+
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-10 h-10 rounded-lg bg-teal-100 flex items-center justify-center">
+            <HelpCircle className="w-5 h-5 text-teal-600" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Help & Support</h2>
+            <p className="text-sm text-gray-600">Get assistance and FAQs</p>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {/* Contact Us */}
+          <div className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-blue-50 border border-purple-200">
+            <div className="flex items-center gap-2 mb-3">
+              <MessageCircle className="w-5 h-5 text-purple-600" />
+              <h3 className="font-semibold text-gray-900">Contact Us</h3>
+            </div>
+            <p className="text-sm text-gray-600 mb-2">
+              For any questions or issues, please reach out to our support team.
+            </p>
+            <div className="space-y-1 mt-3">
+              <p className="text-sm text-gray-700">
+                <span className="font-medium">Email:</span> support@glowai.com
+              </p>
+              <p className="text-sm text-gray-700">
+                <span className="font-medium">Phone:</span> +1 (800) 555-GLOW
+              </p>
+            </div>
+          </div>
+
+          {/* FAQs */}
+          <div className="p-4 rounded-xl bg-gradient-to-br from-teal-50 to-green-50 border border-teal-200">
+            <div className="flex items-center gap-2 mb-3">
+              <FileQuestion className="w-5 h-5 text-teal-600" />
+              <h3 className="font-semibold text-gray-900">Frequently Asked Questions</h3>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-medium text-gray-900">How accurate is the AI skin analysis?</p>
+                <p className="text-sm text-gray-600 mt-1">
+                  Our AI technology is trained on thousands of skin samples and provides highly accurate results for most skin types.
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">How often should I scan my skin?</p>
+                <p className="text-sm text-gray-600 mt-1">
+                  We recommend scanning your skin once a week to track improvements and adjust your skincare routine.
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">Is my data secure?</p>
+                <p className="text-sm text-gray-600 mt-1">
+                  Yes, all your data is encrypted and stored securely. We never share your personal information with third parties.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Contact Button */}
+          <Button 
+            className="w-full bg-gradient-to-r from-teal-500 to-green-500 hover:opacity-90"
+            onClick={() => toast.info("Opening contact form...")}
+          >
+            <MessageCircle className="w-4 h-4 mr-2" />
+            Contact Support Team
+          </Button>
         </div>
       </Card>
     </motion.div>
@@ -322,6 +438,7 @@ export function SettingsPage() {
         <main className="p-8 max-w-3xl">
           {currentView === "menu" && renderMenuView()}
           {currentView === "profile-info" && renderProfileInfoView()}
+          {currentView === "help-support" && renderHelpSupportView()}
         </main>
       </div>
     </div>

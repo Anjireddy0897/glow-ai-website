@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { Header } from "./components/Header";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -14,15 +14,6 @@ import { HistoryPage } from "./pages/HistoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { Toaster } from "./components/ui/sonner";
 
-// simple guard component using localStorage
-function RequireAuth({ children }: { children: JSX.Element }) {
-  const user_id = localStorage.getItem("user_id");
-  if (!user_id) {
-    return <Navigate to="/login" replace />;
-  }
-  return children;
-}
-
 export default function App() {
   return (
     <Router>
@@ -33,14 +24,14 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/survey" element={<SurveyPage />} />
           <Route path="/survey-results" element={<SurveyResultsPage />} />
-          <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
-          <Route path="/scan" element={<RequireAuth><ScanPage /></RequireAuth>} />
-          <Route path="/analysis-results" element={<RequireAuth><AnalysisResultsPage /></RequireAuth>} />
-          <Route path="/recommendations" element={<RequireAuth><RecommendationsPage /></RequireAuth>} />
-          <Route path="/results" element={<RequireAuth><ResultsPage /></RequireAuth>} />
-          <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
-          <Route path="/history" element={<RequireAuth><HistoryPage /></RequireAuth>} />
-          <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/scan" element={<ScanPage />} />
+          <Route path="/analysis-results" element={<AnalysisResultsPage />} />
+          <Route path="/recommendations" element={<RecommendationsPage />} />
+          <Route path="/results" element={<ResultsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Routes>
         <Toaster position="top-center" />
       </div>

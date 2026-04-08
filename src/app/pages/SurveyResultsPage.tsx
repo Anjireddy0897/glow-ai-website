@@ -2,18 +2,15 @@ import { motion } from "motion/react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Progress } from "../components/ui/progress";
-import { useNavigate, useLocation } from "react-router";
+import { useNavigate } from "react-router-dom";
 import { Sparkles, TrendingUp, ArrowLeft, Home } from "lucide-react";
 
 export function SurveyResultsPage() {
   const navigate = useNavigate();
 
-  const location = useLocation();
-  const passedScore = location.state?.skin_score;
-  const skinScore = typeof passedScore === "number" ? passedScore : 0;
+  const skinScore = 78;
   
   const categories = [
-    // categories could also be calculated from surveyData if you want; keep sample
     { name: "Hydration", score: 85, color: "from-blue-400 to-blue-600" },
     { name: "Elasticity", score: 72, color: "from-purple-400 to-purple-600" },
     { name: "Texture", score: 68, color: "from-pink-400 to-pink-600" },
